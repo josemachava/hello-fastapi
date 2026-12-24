@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}Email accounts{% endblock %}
+{% block head %}<script src="/static/accounts.js" defer></script>{% endblock %}
 {% block body %}
 <header class="topbar">
   <div class="topbar-inner">
@@ -11,32 +12,36 @@
   </div>
 </header>
 <main class="dash">
-  <h1>Hello, {{ user.name }}</h1>
-  <p class="lead">You're signed in. This is where your app begins.</p>
+  <h1>Email accounts</h1>
+  <p class="lead">Create addresses for your users, change their passwords, or remove them.</p>
   <p class="alert" role="alert" hidden></p>
 
-  <div class="panels">
-    <section class="card">
-      <h2>Account</h2>
-      <dl>
-        <div><dt>Name</dt><dd>{{ user.name }}</dd></div>
-        <div><dt>Email</dt><dd>{{ user.email }}</dd></div>
-        <div><dt>Created</dt><dd><time datetime="{{ user.created_at.isoformat() }}">{{ user.created_at.strftime("%d %b %Y, %H:%M") }} UTC</time></dd></div>
-      </dl>
-    </section>
+  <form id="create" class="card create" novalidate>
+    <div class="address">
+      <div>
+        <label for="local">New address</label>
+        <input id="local" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="maria" maxlength="64">
+      </div>
+      <span class="at" aria-hidden="true">@</span>
+      <div>
+        <label for="domain">Domain</label>
+        <input id="domain" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="company.com" maxlength="189" list="domains">
+        <datalist id="domains"></datalist>
+      </div>
+    </div>
+    <div class="create-end">
+      <div id="create-password"></div>
+      <button class="primary" type="submit">Create account</button>
+    </div>
+    <p class="error" role="alert" hidden></p>
+  </form>
+  <section id="ready" class="card ready" aria-label="New sign-in details" hidden></section>
 
-    <section class="card">
-      <h2>API</h2>
-      <ul class="routes">
-        <li><code>POST /api/auth/signup</code><span>Create an account</span></li>
-        <li><code>POST /api/auth/signin</code><span>Start a session</span></li>
-        <li><code>POST /api/auth/signout</code><span>End the session</span></li>
-        <li><code>GET /api/auth/me</code><span>The signed-in user</span></li>
-      </ul>
-      <a class="more" href="/docs">Open the API docs</a>
-    </section>
+  <div class="accounts-head">
+    <h2 id="accounts-title">Accounts<span id="count"></span></h2>
+    <input id="search" type="search" placeholder="Find an address" aria-label="Find an address" hidden>
   </div>
-
-  <p class="note">Accounts are kept in memory for now, so they're cleared each time the app restarts.</p>
+  <ul id="accounts" class="accounts" aria-labelledby="accounts-title"></ul>
+  <p id="said" class="said" role="status"></p>
 </main>
 {% endblock %}
