@@ -1,11 +1,12 @@
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
-app = FastAPI()
+from app import api, pages
 
-
-@app.get("/")
-def index():
-    return {"message": "hello"}
+app = FastAPI(title="Hello API")
+app.mount("/static", StaticFiles(directory=pages.BASE / "static"), name="static")
+app.include_router(api.router)
+app.include_router(pages.router)
 
 
 @app.get("/healthz")
