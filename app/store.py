@@ -2,12 +2,13 @@
 
 Everything here is lost when the app restarts, and isn't shared between
 processes. To use a database, replace the bodies of these methods and keep
-their names: the rest of the app only talks to `users` and `sessions`.
+their names: the rest of the app only talks to `users`, `sessions` and
+`accounts`.
 """
 
 import hashlib
 import secrets
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from threading import Lock
 from uuid import uuid4
@@ -15,6 +16,7 @@ from uuid import uuid4
 SESSION_LIFETIME = timedelta(days=7)
 MAX_USERS = 1000
 MAX_SESSIONS = 5000
+MAX_ACCOUNTS = 200  # email accounts for each user
 
 
 class EmailTaken(Exception):
@@ -42,6 +44,17 @@ class User:
 class Session:
     user_id: str
     expires_at: datetime
+
+
+@dataclass(frozen=True)
+class Account:
+    """An email account that a user manages."""
+
+    email: str
+    password_hash: str = field(repr=False)
+    id: str = field(default_factory=lambda: uuid4().hex)
+    created_at: datetime = field(default_factory=now)
+    password_changed_at: datetime = field(default_factory=now)
 
 
 class UserStore:
@@ -98,5 +111,44 @@ class SessionStore:
             self._sessions.pop(self._key(token), None)
 
 
+class AccountStore:
+    """Email accounts, by owner. Users only ever reach their own."""
+
+    def __init__(self) -> None:
+        self._by_owner: dict[str, dict[str, Account]] = {}
+        self._lock = Lock()
+
+    def list(self, owner_id: str) -> list[Account]:
+        with self._lock:
+            found = self._by_owner.get(owner_id, {}).values()
+            return sorted(found, key=lambda a: a.created_at, reverse=True)
+
+    def add(self, owner_id: str, email: str, password_hash: str) -> Account:
+        with self._lock:
+            owned = self._by_owner.setdefault(owner_id, {})
+            if any(a.email == email for a in owned.values()):
+                raise EmailTaken
+            if len(owned) >= MAX_ACCOUNTS:
+                raise StoreFull
+            account = Account(email=email, password_hash=password_hash)
+            owned[account.id] = account
+            return account
+
+    def set_password(self, owner_id: str, account_id: str, password_hash: str) -> Account | None:
+        with self._lock:
+            owned = self._by_owner.get(owner_id, {})
+            if account_id not in owned:
+                return None
+            owned[account_id] = replace(
+                owned[account_id], password_hash=password_hash, password_changed_at=now()
+            )
+            return owned[account_id]
+
+    def delete(self, owner_id: str, account_id: str) -> bool:
+        with self._lock:
+            return self._by_owner.get(owner_id, {}).pop(account_id, None) is not None
+
+
 users = UserStore()
 sessions = SessionStore()
+accounts = AccountStore()
